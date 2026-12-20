@@ -661,7 +661,8 @@ async function playoffsTournament(league, def, year) {
 // Our GitHub job saves each bracket as brackets/<file>-<year>.json, with
 // ESPN's ids for every team and game. Live scores come from ESPN on top.
 async function ncaaTournament(league, def, year) {
-  const response = await fetch(`${BRACKET_DATA}/${def.file}-${year}.json`);
+  // (no-cache: always ask whether the file changed, so a new bracket shows right away)
+  const response = await fetch(`${BRACKET_DATA}/${def.file}-${year}.json`, { cache: "no-cache" });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Bracket returned ${response.status}`);
   const data = await response.json();
