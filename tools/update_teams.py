@@ -29,7 +29,29 @@ LEAGUES = {
     "ucl": "soccer/uefa.champions",
 }
 
+# USA Soccer: just the two national teams (ESPN team id, name to show).
+# ESPN calls both "United States", so we name them ourselves.
+NATIONAL_TEAMS = {
+    "usa": [("660", "U.S. Men's National Team"), ("2765", "U.S. Women's National Team")],
+}
+
 OUT = pathlib.Path(__file__).resolve().parent.parent / "js" / "data" / "teams.json"
+
+
+def fetch_national_teams(teams):
+    found = []
+    for team_id, name in teams:
+        url = f"{BASE}/soccer/all/teams/{team_id}/schedule"
+        with urllib.request.urlopen(url) as response:
+            team = json.load(response)["team"]
+        found.append({
+            "id": team_id,
+            "name": name,
+            "abbr": team.get("abbreviation", ""),
+            "color": "#" + team["color"] if team.get("color") else "#888888",
+            "logo": team.get("logo") or (team.get("logos") or [{}])[0].get("href", ""),
+        })
+    return found
 
 
 def fetch_teams(path):
@@ -52,6 +74,9 @@ def fetch_teams(path):
 all_teams = {}
 for league_id, path in LEAGUES.items():
     all_teams[league_id] = fetch_teams(path)
+    print(f"{league_id}: {len(all_teams[league_id])} teams")
+for league_id, teams in NATIONAL_TEAMS.items():
+    all_teams[league_id] = fetch_national_teams(teams)
     print(f"{league_id}: {len(all_teams[league_id])} teams")
 
 OUT.write_text(json.dumps(all_teams, separators=(",", ":")))

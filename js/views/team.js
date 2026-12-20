@@ -27,7 +27,8 @@ export async function teamScreen(screen, leagueId, teamId, view = "schedule") {
       <div class="card dim">Loading team…</div>`;
   }
 
-  const showStats = view === "stats";
+  // National teams have no season stats (and no standings), only games
+  const showStats = view === "stats" && !league.nationalTeams;
   let data, stats = null;
   try {
     // Season stats are only downloaded when you're looking at them
@@ -71,10 +72,10 @@ export async function teamScreen(screen, leagueId, teamId, view = "schedule") {
         </div>
       </div>
       <a class="standings-link" href="#league/${league.id}/${team.id}">
-        ${league.name} Standings <span class="right">›</span></a>
+        ${league.nationalTeams ? league.name : `${league.name} Standings`} <span class="right">›</span></a>
     </div>
 
-    ${viewSwitch(league.id, team.id, showStats)}
+    ${league.nationalTeams ? "" : viewSwitch(league.id, team.id, showStats)}
 
     ${live.length ? section("Live", live, league.id, team.id) : ""}
     ${showStats ? seasonStats(stats) : `

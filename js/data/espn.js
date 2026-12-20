@@ -88,6 +88,7 @@ function toGame(event) {
 const scoreboardCache = {};
 
 export function fetchScoreboard(league, date = null) {
+  if (league.nationalTeams) return fetchNationalTeamGames(league, date ?? new Date());
   const params = [];
   if (date) params.push(`dates=${espnDate(date)}`);
   if (league.scoreboardQuery) params.push(league.scoreboardQuery);
@@ -110,6 +111,50 @@ function cachedJSON(url) {
 // Called when you refresh.
 export function clearScoreCache() {
   for (const url in scoreboardCache) delete scoreboardCache[url];
+}
+
+// ---------- USA Soccer (national teams) ----------
+
+// No single ESPN scoreboard holds the national teams' games: they're spread
+// over friendlies, the World Cup, the Gold Cup, the Nations League and more.
+// So we read each team's all-competition schedule (recent results, plus
+// upcoming games) and keep the games on the chosen day. A game that's on
+// now gets its latest score from its own page, which updates faster.
+async function fetchNationalTeamGames(league, date) {
+  const teams = await fetchTeams(league);
+  const schedules = await Promise.all(teams.flatMap(team => {
+    const url = `${BASE}/${league.path}/teams/${team.id}/schedule`;
+    return [cachedJSON(url).catch(() => null), cachedJSON(`${url}?fixture=true`).catch(() => null)];
+  }));
+  if (schedules.every(s => !s)) throw new Error("Couldn't load the national teams' games");
+
+  const games = new Map();
+  for (const schedule of schedules) {
+    for (const game of competitionGames(schedule?.events)) games.set(game.id, game);
+  }
+
+  const sameDay = game => game.date.toDateString() === date.toDateString();
+  return Promise.all([...games.values()].filter(sameDay).map(async game => {
+    if (game.state === "pre" && game.date > Date.now()) return game;
+    try {
+      const data = await cachedJSON(`${BASE}/${league.path}/summary?event=${game.id}`);
+      const comp = data.header.competitions[0];
+      return { ...toGame({ id: game.id, date: comp.date, competitions: [comp] }), note: game.note };
+    } catch {
+      return game;
+    }
+  }));
+}
+
+// Games from an all-competition schedule, each labeled with its competition
+// (e.g. "FIFA World Cup", "Concacaf Nations League · 1st Leg")
+function competitionGames(events) {
+  return (events ?? []).flatMap(event => {
+    const [game] = toGames([event]);
+    if (!game) return [];
+    const competition = event.league?.abbreviation || event.league?.name || "";
+    return [{ ...game, note: [competition, game.note].filter(Boolean).join(" · ") }];
+  });
 }
 
 // ESPN wants dates written like 20261011 (year, month, day)
@@ -153,16 +198,22 @@ export async function fetchTeamGames(league, teamId) {
   // Later sources replace earlier ones, so the scoreboard (freshest) wins.
   const games = new Map();
   const add = game => games.set(game.id, game);
-  toGames(schedule?.events).forEach(add);
-  toGames(moreSchedule?.events).forEach(add);
+  // National teams play in many competitions, so label each game with its own
+  const read = league.nationalTeams ? competitionGames : toGames;
+  read(schedule?.events).forEach(add);
+  read(moreSchedule?.events).forEach(add);
   scoreboard
     .filter(g => g.home.id === teamId || g.away.id === teamId)
     .forEach(add);
 
+  // ESPN calls both US national teams "United States"; use our names for them
+  const ourName = league.nationalTeams
+    ? (await fetchTeams(league)).find(t => t.id === teamId)?.name : null;
+
   return {
     team: {
       id: team.id,
-      name: team.displayName,
+      name: ourName ?? team.displayName,
       abbr: team.abbreviation,
       color: team.color ? `#${team.color}` : "#888888",
       logo: team.logo ?? team.logos?.[0]?.href ?? "",
@@ -887,4 +938,89 @@ function standingsOrder(sortBy) {
   }
   // "seed": playoff seed 1 first (0 means no seed, so put those last)
   return (a, b) => (num(a, "playoffseed") || 99) - (num(b, "playoffseed") || 99);
+}
+
+// ---------- Formula 1 ----------
+
+// What ESPN calls each part of a race weekend
+const SESSION_NAMES = {
+  FP1: "Practice 1", FP2: "Practice 2", FP3: "Practice 3",
+  Qual: "Qualifying", SS: "Sprint Qualifying", SQ: "Sprint Qualifying",
+  Sprint: "Sprint", Race: "Race",
+};
+
+// The season's races, in order: [{ name, start, end, espnDay }]
+// (espnDay is the race weekend's first day the way ESPN looks it up)
+export async function fetchRaceCalendar(league) {
+  const data = await cachedJSON(`${BASE}/${league.path}/scoreboard`);
+  return (data.leagues?.[0]?.calendar ?? []).map(entry => ({
+    name: entry.label,
+    start: new Date(entry.startDate),
+    end: new Date(entry.endDate),
+    espnDay: entry.startDate.slice(0, 10).replace(/-/g, ""),
+  }));
+}
+
+// One race weekend: practice, qualifying and the race, each with its
+// finishing order.
+// { name, circuit, city, country, start, end, state, sessions: [
+//     { name, date, state, detail, results: [{ position, name, shortName, flag, winner }] }] }
+// Give a calendar entry from fetchRaceCalendar (or its espnDay).
+export async function fetchRace(league, espnDay) {
+  const data = await cachedJSON(`${BASE}/${league.path}/scoreboard?dates=${espnDay}`);
+  const event = data.events?.[0];
+  if (!event) return null;
+
+  const sessions = (event.competitions ?? []).map(session => ({
+    name: SESSION_NAMES[session.type?.abbreviation] ?? session.type?.abbreviation ?? "Session",
+    date: new Date(session.date),
+    state: session.status?.type?.state ?? "pre",
+    detail: session.status?.type?.shortDetail ?? "",
+    results: (session.competitors ?? [])
+      .slice()
+      .sort((a, b) => a.order - b.order)
+      .map(driver => ({
+        position: driver.order,
+        name: driver.athlete?.displayName ?? "",
+        shortName: driver.athlete?.shortName ?? driver.athlete?.displayName ?? "",
+        flag: driver.athlete?.flag?.href ?? "",
+        winner: driver.winner === true,
+      })),
+  })).sort((a, b) => a.date - b.date);
+
+  return {
+    name: event.name,
+    circuit: event.circuit?.fullName ?? "",
+    city: event.circuit?.address?.city ?? "",
+    country: event.circuit?.address?.country ?? "",
+    start: sessions[0]?.date ?? new Date(event.date),
+    end: new Date(event.endDate ?? sessions.at(-1)?.date ?? event.date),
+    state: event.status?.type?.state ?? "pre",
+    sessions,
+  };
+}
+
+// The championships: drivers and constructors (teams), with points
+// { drivers: [{ rank, name, flag, points }], constructors: [{ rank, name, color, points }] }
+export async function fetchRacingStandings(league) {
+  const data = await getJSON(`https://site.api.espn.com/apis/v2/sports/${league.path}/standings`);
+  const stat = (entry, ...names) =>
+    entry.stats.find(s => names.includes(s.name))?.displayValue ?? "";
+  const table = name => data.children?.find(c => c.name === name)?.standings?.entries ?? [];
+
+  return {
+    season: data.seasons?.[0]?.displayName ?? "",
+    drivers: table("Driver Standings").map(entry => ({
+      rank: stat(entry, "rank"),
+      name: entry.athlete?.displayName ?? "",
+      flag: entry.athlete?.flag?.href ?? "",
+      points: stat(entry, "championshipPts", "points"),
+    })),
+    constructors: table("Constructor Standings").map(entry => ({
+      rank: stat(entry, "rank"),
+      name: entry.team?.displayName ?? "",
+      color: entry.team?.color ? `#${entry.team.color}` : "",
+      points: stat(entry, "points", "championshipPts"),
+    })),
+  };
 }

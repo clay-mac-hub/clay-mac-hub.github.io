@@ -1,11 +1,14 @@
 // scores.js — the "Scores" screen.
 // A row of dates across the top; below it, every game on the chosen day.
 // Your favorite teams' games come first, then each league's games (and any
-// golf tournaments), in the order you've arranged the leagues.
+// golf tournaments or Formula 1 race weekends), in the order you've arranged
+// the leagues.
 
 import { orderedLeagues } from "../data/leagues.js";
-import { fetchScoreboard, fetchLeaderboard, smallLogo } from "../data/espn.js";
+import { fetchScoreboard, fetchLeaderboard, fetchRaceCalendar, fetchRace,
+         smallLogo } from "../data/espn.js";
 import { golfSummaryCard, playsOn } from "./golf.js";
+import { raceSummaryCard, raceOn } from "./racing.js";
 import { getFavorites } from "../store.js";
 import { stillOn, isRefreshing, markUpdated, wireShowAll, rememberExpanded } from "../ui.js";
 
@@ -47,6 +50,7 @@ export async function scoresScreen(screen) {
   const day = selected;
   const leagues = orderedLeagues();
   const results = await Promise.allSettled(leagues.map(league =>
+    league.racing ? raceWeekendOn(league, day) :
     league.hasTeams ? fetchScoreboard(league, day) : fetchLeaderboard(league)));
   if (!stillOn(here) || day !== selected) return;   // moved on while waiting
 
@@ -56,6 +60,14 @@ export async function scoresScreen(screen) {
   reopenLists();
   wireShowAll(gamesArea);   // "Show all" reveals hidden college games
   markUpdated();
+}
+
+// Formula 1: the race weekend that includes this day, if there is one
+async function raceWeekendOn(league, day) {
+  const weekend = raceOn(await fetchRaceCalendar(league), day);
+  if (!weekend) return null;
+  const race = await fetchRace(league, weekend.espnDay);
+  return race && { race, espnDay: weekend.espnDay };
 }
 
 // ---------- Date row ----------
@@ -97,6 +109,13 @@ function gamesList(leagues, results, day) {
 
   results.forEach((result, i) => {
     const league = leagues[i];
+
+    // Formula 1: a race card, during a race weekend
+    if (league.racing) {
+      const weekend = result.status === "fulfilled" ? result.value : null;
+      if (weekend) sections.push(raceSummaryCard(league, weekend.race, weekend.espnDay));
+      return;
+    }
 
     // Golf: a tournament card, if one is being played that day
     if (!league.hasTeams) {

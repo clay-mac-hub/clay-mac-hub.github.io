@@ -8,6 +8,8 @@ import { getLeague } from "../data/leagues.js";
 import { fetchStandings, fetchRankings, smallLogo } from "../data/espn.js";
 import { isFavorite } from "../store.js";
 import { golfScreen } from "./golf.js";
+import { racingScreen } from "./racing.js";
+import { nationalTeamsScreen } from "./national.js";
 import { setTitle, backButton, stillOn, isRefreshing, markUpdated } from "../ui.js";
 
 export async function leagueScreen(screen, leagueId, focusTeamId) {
@@ -17,8 +19,12 @@ export async function leagueScreen(screen, leagueId, focusTeamId) {
   const here = location.hash;
   setTitle(league.name);
 
-  // Golf tours have tournament leaderboards instead of standings
+  // Formula 1 has races and championships; golf tours have tournament
+  // leaderboards; USA Soccer has two teams' games. None have standings.
+  // (For Formula 1 the extra part of the address is a race, not a team.)
+  if (league.racing) return racingScreen(screen, league, focusTeamId);
   if (!league.hasTeams) return golfScreen(screen, league);
+  if (league.nationalTeams) return nationalTeamsScreen(screen, league);
 
   // When refreshing, keep the old standings showing until new ones arrive
   const refreshing = isRefreshing();

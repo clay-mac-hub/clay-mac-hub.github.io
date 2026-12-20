@@ -98,7 +98,8 @@ function scoreboard(league, game) {
         <div class="sb-status">${status}</div>
         ${side(game.home)}
       </div>
-      <div class="dim small center">${league.name} · tap a team for its season stats</div>
+      <div class="dim small center">${league.name} · tap a team for its
+        ${league.nationalTeams ? "games" : "season stats"}</div>
     </div>`;
 }
 

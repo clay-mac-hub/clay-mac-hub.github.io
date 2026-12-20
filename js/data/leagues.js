@@ -1,6 +1,10 @@
 // leagues.js — the list of leagues and tours the app knows about.
 // "path" is the part of ESPN's web address for that league.
-// Golf tours have no teams, so they're marked hasTeams: false.
+// Golf tours and Formula 1 have no teams, so they're marked hasTeams: false;
+// Formula 1 is also marked racing: true.
+// USA Soccer isn't a real league: it's the US men's and women's national
+// teams, whose games are spread over many competitions (friendlies, the
+// World Cup, the Gold Cup…). It's marked nationalTeams: true.
 //
 // Standings settings:
 //   divisions — true: show divisions (e.g. NFC North); false: conferences/whole league
@@ -49,6 +53,9 @@ export const LEAGUES = [
     divisions: false, sortBy: "rank", columns: SOCCER },
   { id: "ucl", name: "Champions League", path: "soccer/uefa.champions", hasTeams: true,
     divisions: false, sortBy: "rank", columns: SOCCER },
+  // "soccer/all" is ESPN's address for every soccer competition at once
+  { id: "usa", name: "USA Soccer", path: "soccer/all", hasTeams: true, nationalTeams: true },
+  { id: "f1", name: "Formula 1", path: "racing/f1", hasTeams: false, racing: true },
   { id: "pga", name: "PGA Tour", path: "golf/pga", hasTeams: false },
   { id: "lpga", name: "LPGA Tour", path: "golf/lpga", hasTeams: false },
 ];

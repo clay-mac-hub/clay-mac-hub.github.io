@@ -417,6 +417,21 @@ body {
   font-weight: 700;
 }
 
+/* Smaller heading inside a section, e.g. "Next" and "Results" on USA Soccer */
+.sub-title {
+  margin: 14px 0 6px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Formula 1: a team's color beside its name, and the next race in the calendar */
+.team-swatch { display: inline-block; width: 4px; height: 18px; border-radius: 2px;
+               vertical-align: middle; margin-right: 8px; }
+.calendar li.fav { font-weight: 700; }
+
 .game-line { font-size: 15px; }
 .game-line .date { width: 72px; flex: none; font-size: 14px; }
 .game-line .opponent { white-space: nowrap; }

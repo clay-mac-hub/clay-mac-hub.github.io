@@ -1,8 +1,9 @@
 # CMac Sports
 
 A personal sports app for iPhone: live scores, schedules, standings and team
-pages for the NFL, NBA, MLB, NHL, college football and basketball, the Premier
-League, the Champions League, and PGA/LPGA golf leaderboards.
+pages for the NFL, NBA, MLB, NHL, college football, basketball and women's
+volleyball, the Premier League, the Champions League, the US men's and women's
+national soccer teams, Formula 1, and PGA/LPGA golf leaderboards.
 
 It's a **home-screen web app**: a web page that, added to the iPhone Home
 Screen from Safari, opens full-screen like a regular app. It needs no Apple
