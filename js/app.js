@@ -17,6 +17,7 @@ import { orderScreen } from "./views/order.js";
 import { golferScreen } from "./views/golfer.js";
 import { gameScreen } from "./views/game.js";
 import { playerScreen } from "./views/player.js";
+import { tournamentScreen, wholeBracketScreen } from "./views/tournament.js";
 import { setTitle, setRefreshing, hideUpdated } from "./ui.js";
 import { clearScoreCache } from "./data/espn.js";
 import { autoRefreshOn } from "./store.js";
@@ -38,6 +39,8 @@ const screens = {
   golfer:    { title: "",               draw: golferScreen, tab: "leagues" },
   game:      { title: "",               draw: gameScreen },
   player:    { title: "",               draw: playerScreen },
+  tournament: { title: "",              draw: tournamentScreen, tab: "leagues" },
+  bracket:   { title: "",               draw: wholeBracketScreen, tab: "leagues" },
 };
 
 const TABS = ["home", "scores", "leagues", "settings"];

@@ -1,7 +1,7 @@
 // espn.js — everything that talks to ESPN lives in this one file.
 // If ESPN ever changes, this is the only file we should need to fix.
 
-const BASE = "https://site.api.espn.com/apis/site/v2/sports";
+export const BASE = "https://site.api.espn.com/apis/site/v2/sports";
 
 // ESPN's logos are big (500×500). This asks ESPN's image service for a
 // small copy instead (about 8× less to download), so lists load quickly.
@@ -13,7 +13,7 @@ export function smallLogo(url, size = 96) {
 }
 
 // Download a web address and read the answer as data
-async function getJSON(url) {
+export async function getJSON(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`ESPN returned ${response.status}`);
   return response.json();
@@ -97,7 +97,7 @@ export function fetchScoreboard(league, date = null) {
 }
 
 // Like getJSON, but reuses an answer from the last 30 seconds
-function cachedJSON(url) {
+export function cachedJSON(url) {
   const cached = scoreboardCache[url];
   if (cached && Date.now() - cached.time < 30_000) return cached.promise;
 
@@ -227,7 +227,7 @@ export async function fetchTeamGames(league, teamId) {
 // Turn a list of ESPN events into games, skipping any ESPN describes in a
 // way we can't read (e.g. a playoff game whose opponent isn't decided yet),
 // so one odd game can't break a whole screen.
-function toGames(events) {
+export function toGames(events) {
   const games = [];
   for (const event of events ?? []) {
     try {

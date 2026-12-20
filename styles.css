@@ -843,3 +843,61 @@ td.player-cell { display: table-cell; }
 .rankings .move.new { color: var(--accent); }
 .rankings .team-cell .small { margin-left: 4px; }
 .standings-heading { margin: 24px 0 8px 4px; }
+
+/* ---------- Tournaments and brackets ---------- */
+
+.tournament-card { color: inherit; text-decoration: none; }
+.tournament-card .tournament-name { font-size: 17px; }
+.tournament-card .chevron { color: var(--text-dim); font-weight: 500; }
+.tournament-card .logo.tiny { margin-right: -2px; }
+
+.bracket-head { display: flex; align-items: baseline; justify-content: space-between; }
+.bracket-head .button-link { font-size: 15px; margin-right: 4px; }
+.segmented.parts { margin: 0 0 12px; overflow-x: auto; }
+.segmented.parts button { white-space: nowrap; }
+
+/* Swipe sideways through the rounds */
+.bracket-scroll { overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; -webkit-overflow-scrolling: touch; }
+
+/* Rounds side by side; matchups spread evenly so each lines up between the
+   two matchups that lead into it */
+.bracket { display: flex; gap: 14px; width: max-content; }
+.bracket.mirror { flex-direction: row-reverse; }
+.round { display: flex; flex-direction: column; width: 172px; flex: none; }
+.round-name {
+  font-size: 12px; font-weight: 600; color: var(--text-dim); text-transform: uppercase;
+  letter-spacing: 0.4px; margin: 0 0 6px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.round-games {
+  flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px;
+  min-height: calc(var(--rows) * 86px);
+}
+
+/* One matchup box */
+.match { background: var(--card); border-radius: 10px; padding: 4px 0; font-size: 14px; }
+.match.live { box-shadow: inset 0 0 0 1.5px var(--live); }
+.match .slot { display: flex; align-items: center; gap: 6px; padding: 3px 8px; min-height: 26px; }
+.match .slot + .slot { border-top: 0.5px solid var(--separator); }
+.match .seed { width: 16px; flex: none; font-size: 11px; color: var(--text-dim); text-align: right; }
+.match .logo.tiny { width: 18px; height: 18px; }
+.match .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.match .score { font-weight: 600; font-variant-numeric: tabular-nums; }
+.match .won .name, .match .won .score { font-weight: 700; }
+.match .lost { color: var(--text-dim); }
+.match .fav .name::after { content: " ★"; color: var(--accent); }
+.match .slot.empty { justify-content: flex-start; padding-left: 30px; }
+.match-note { font-size: 11px; color: var(--text-dim); padding: 2px 8px 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.match-note .badge { font-size: 9px; padding: 1px 4px; }
+.list li.plain { padding: 6px 8px; display: block; }
+
+/* The whole bracket: left side, final in the middle, right side mirrored */
+.zoom-area { overflow: auto; margin: 0 -16px; padding: 0; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
+.whole { display: flex; align-items: center; gap: 28px; padding: 16px; width: max-content; }
+.whole-side { display: flex; flex-direction: column; gap: 28px; }
+.whole-middle { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.part-name { font-size: 15px; font-weight: 700; margin: 0 0 8px 4px; }
+.whole-side .bracket.mirror + .part-name, .whole-side .whole-part:has(.mirror) .part-name { text-align: right; margin-right: 4px; }
+.champion { font-size: 15px; font-weight: 700; margin-top: 8px; }
+.zoom-buttons { display: flex; gap: 18px; align-items: center; }
+.zoom-buttons button { background: none; border: none; font: inherit; font-size: 20px; padding: 0 2px; cursor: pointer; }
+.zoom-buttons button[data-zoom="fit"] { font-size: 16px; }

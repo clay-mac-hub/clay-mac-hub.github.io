@@ -13,8 +13,10 @@ export function enablePullToRefresh(onRefresh) {
   let busy = false;
 
   window.addEventListener("touchstart", event => {
-    // Only start a pull when the screen is scrolled all the way to the top
-    startY = (window.scrollY <= 0 && !busy) ? event.touches[0].clientY : null;
+    // Only start a pull when the screen is scrolled all the way to the top,
+    // and not inside an area you drag around (like the zoomable bracket)
+    const inside = event.target.closest?.(".no-pull");
+    startY = (window.scrollY <= 0 && !busy && !inside) ? event.touches[0].clientY : null;
     distance = 0;
   }, { passive: true });
 

@@ -10,6 +10,7 @@ import { isFavorite } from "../store.js";
 import { golfScreen } from "./golf.js";
 import { racingScreen } from "./racing.js";
 import { nationalTeamsScreen } from "./national.js";
+import { showTournamentCards } from "./tournament.js";
 import { setTitle, backButton, stillOn, isRefreshing, markUpdated } from "../ui.js";
 
 export async function leagueScreen(screen, leagueId, focusTeamId) {
@@ -59,10 +60,13 @@ export async function leagueScreen(screen, leagueId, focusTeamId) {
       ${backButton("Back")}
       <span class="dim small">${standings.season}</span>
     </div>
+    <div id="tournaments"></div>
     ${rankings ? rankingsSection(league, rankings, focusTeamId) : ""}
     ${rankings ? `<h2 class="section-title standings-heading">Conference Standings</h2>` : ""}
     <div class="stack">${tables}</div>`;
   markUpdated();
+  // Any tournament being played goes in a card at the top (loads on its own)
+  showTournamentCards(screen, league);
 
   // Coming from a team page: bring that team's row into view (not on refresh,
   // so the screen doesn't jump while you're reading)

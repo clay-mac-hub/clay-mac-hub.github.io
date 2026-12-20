@@ -5,6 +5,7 @@
 
 import { fetchTeams, fetchTeamGames } from "../data/espn.js";
 import { gameCard } from "./scores.js";
+import { showTournamentCards } from "./tournament.js";
 import { backButton, stillOn, isRefreshing, markUpdated } from "../ui.js";
 
 // How many games each list shows
@@ -39,8 +40,11 @@ export async function nationalTeamsScreen(screen, league) {
 
   screen.innerHTML = `
     <div class="toolbar">${backButton("Back")}<span></span></div>
+    <div id="tournaments"></div>
     ${teams.map(team => teamSection(league, team)).join("")}`;
   markUpdated();
+  // The competitions the teams are in (World Cup, Gold Cup…) go on top
+  showTournamentCards(screen, league);
 }
 
 function teamSection(league, data) {
