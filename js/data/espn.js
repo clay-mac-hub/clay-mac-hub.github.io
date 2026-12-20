@@ -177,12 +177,19 @@ export async function fetchTeamGames(league, teamId) {
   const url = `${BASE}/${league.path}/teams/${teamId}/schedule`;
   const extra = league.path.startsWith("soccer") ? "fixture=true" : "seasontype=2";
 
+  // A club's schedule in its league only has league games; its schedule
+  // across all competitions adds the cups (FA Cup, Champions League…)
+  const clubSoccer = league.path.startsWith("soccer") && !league.nationalTeams;
+  const everywhere = `${BASE}/soccer/all/teams/${teamId}/schedule`;
+
   // Each download may fail on its own; we use whatever arrives
-  const [schedule, moreSchedule, scoreboard] = await Promise.all([
+  const [schedule, moreSchedule, scoreboard, cupResults, cupFixtures] = await Promise.all([
     getJSON(url).catch(() => null),
     getJSON(`${url}?${extra}`).catch(() => null),
     // if the scoreboard fails, we just won't have the very latest live score
     fetchScoreboard(league).catch(() => []),
+    clubSoccer ? getJSON(everywhere).catch(() => null) : null,
+    clubSoccer ? getJSON(`${everywhere}?fixture=true`).catch(() => null) : null,
   ]);
   if (!schedule && !moreSchedule) throw new Error("Couldn't load this team's schedule");
   const team = schedule?.team ?? moreSchedule.team;
@@ -202,6 +209,14 @@ export async function fetchTeamGames(league, teamId) {
   const read = league.nationalTeams ? competitionGames : toGames;
   read(schedule?.events).forEach(add);
   read(moreSchedule?.events).forEach(add);
+  if (clubSoccer) {
+    const home = league.path.split("/")[1];   // "eng.1"
+    cupGames([...(cupResults?.events ?? []), ...(cupFixtures?.events ?? [])], home)
+      .filter(g => !games.has(g.id)).forEach(add);
+  }
+  if (league.postseasonGaps) {
+    (await laterPostseasonGames(league, teamId, [schedule, moreSchedule])).forEach(add);
+  }
   scoreboard
     .filter(g => g.home.id === teamId || g.away.id === teamId)
     .forEach(add);
@@ -222,6 +237,48 @@ export async function fetchTeamGames(league, teamId) {
     },
     games: [...games.values()].sort((a, b) => a.date - b.date),
   };
+}
+
+// A club's games in other competitions, each labeled with its competition
+// ("Carabao Cup · Semifinals"). Friendlies (preseason exhibitions) are left out.
+function cupGames(events, homeSlug) {
+  return events
+    .filter(e => e.league?.slug && e.league.slug !== homeSlug && e.league.slug !== "club.friendly")
+    .flatMap(event => {
+      const [game] = toGames([event]);
+      if (!game) return [];
+      // the round ("Semifinals"); a season name ("2026-27 …") isn't one
+      const round = (event.seasonType?.name ?? "").replace(/^\d{4}-\d{2}\s.*/, "");
+      // game.note has ESPN's notes, e.g. "1st Leg"
+      const note = [event.league.abbreviation, round, game.note].filter(Boolean);
+      return [{ ...game, note: [...new Set(note)].join(" · ") }];
+    });
+}
+
+// ESPN's volleyball team schedules stop after a team's first NCAA tournament
+// match. If the last game listed is a tournament win, look through the
+// following days' scoreboards for the team's later matches.
+async function laterPostseasonGames(league, teamId, schedules) {
+  const DAY = 86_400_000;
+  const events = schedules.flatMap(s => s?.events ?? []);
+  const postseason = events
+    .filter(e => e.seasonType?.type === 3 || e.seasonType?.type === "3")
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
+  const last = postseason.at(-1);
+  const us = last?.competitions?.[0]?.competitors?.find(c => c.id === teamId || c.team?.id === teamId);
+  if (!us?.winner) return [];
+
+  // From the day after that win until 10 days from now (at most 5 weeks)
+  const start = new Date(last.date);
+  start.setHours(12, 0, 0, 0);
+  const end = Math.min(Date.now() + 10 * DAY, start.getTime() + 35 * DAY);
+  const days = [];
+  for (let t = start.getTime() + DAY; t <= end; t += DAY) days.push(espnDate(new Date(t)));
+  const answers = await Promise.all(days.map(day =>
+    cachedJSON(`${BASE}/${league.path}/scoreboard?dates=${day}&limit=400`).catch(() => null)));
+  return answers
+    .flatMap(a => toGames(a?.events))
+    .filter(g => g.home.id === teamId || g.away.id === teamId);
 }
 
 // Turn a list of ESPN events into games, skipping any ESPN describes in a

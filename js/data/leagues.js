@@ -48,7 +48,9 @@ export const LEAGUES = [
   // ranks teams within each conference by "seed"
   { id: "wvb", name: "Women's Volleyball", path: "volleyball/womens-college-volleyball", hasTeams: true,
     divisions: true, sortBy: "seed", columns: [["CONF %", "leaguewinpercent"], ["OVR", "total"]],
-    scoreboardQuery: "limit=400", topGamesOnly: true, rankings: true },
+    scoreboardQuery: "limit=400", topGamesOnly: true, rankings: true,
+    // ESPN's team schedules stop after the first NCAA tournament match (see fetchTeamGames)
+    postseasonGaps: true },
   { id: "epl", name: "Premier League", path: "soccer/eng.1", hasTeams: true,
     divisions: false, sortBy: "rank", columns: SOCCER },
   { id: "ucl", name: "Champions League", path: "soccer/uefa.champions", hasTeams: true,
