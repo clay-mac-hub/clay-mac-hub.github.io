@@ -172,6 +172,11 @@ function gameRow(game, leagueId, teamId, extraClass) {
   const day = game.date.toLocaleDateString(undefined,
     { weekday: "short", month: "numeric", day: "numeric" });
 
+  // Games in another competition (a cup, or the Champions League on a
+  // Premier League team's page) say which one
+  const other = game.competition && game.competitionLeague !== leagueId ? game.competition : "";
+  const note = [other, game.note].filter(Boolean).join(" · ");
+
   return `
     <li class="game-line ${extraClass}"
         ${game.state === "pre" ? `data-starts="${game.date.getTime()}"` : ""}
@@ -179,7 +184,7 @@ function gameRow(game, leagueId, teamId, extraClass) {
       <span class="dim date">${day}</span>
       <img class="logo tiny" src="${smallLogo(opponent.logo, 48)}" alt="" loading="lazy">
       <span class="opponent">${prefix} ${opponent.abbr}
-        ${game.note ? `<span class="game-note">${game.note}</span>` : ""}</span>
+        ${note ? `<span class="game-note">${note}</span>` : ""}</span>
       <span class="right">${right}</span>
     </li>`;
 }

@@ -1,6 +1,8 @@
 // espn.js — everything that talks to ESPN lives in this one file.
 // If ESPN ever changes, this is the only file we should need to fix.
 
+import { LEAGUES } from "./leagues.js";
+
 export const BASE = "https://site.api.espn.com/apis/site/v2/sports";
 
 // ESPN's logos are big (500×500). This asks ESPN's image service for a
@@ -220,6 +222,12 @@ export async function fetchTeamGames(league, teamId) {
   scoreboard
     .filter(g => g.home.id === teamId || g.away.id === teamId)
     .forEach(add);
+  // Every other club game is in this league
+  if (clubSoccer) {
+    for (const [id, game] of games) {
+      if (!game.competition) games.set(id, { ...game, competition: league.name, competitionLeague: league.id });
+    }
+  }
 
   // ESPN calls both US national teams "United States"; use our names for them
   const ourName = league.nationalTeams
@@ -239,19 +247,24 @@ export async function fetchTeamGames(league, teamId) {
   };
 }
 
-// A club's games in other competitions, each labeled with its competition
-// ("Carabao Cup · Semifinals"). Friendlies (preseason exhibitions) are left out.
+// A club's games in other competitions. Each game says which competition
+// it's in: competition ("Carabao Cup", "Champions League") and, if the app
+// has that competition as a league, competitionLeague ("ucl"). The note keeps
+// just the round ("Semifinals · 1st Leg"). Friendlies (preseason
+// exhibitions) are left out.
 function cupGames(events, homeSlug) {
   return events
     .filter(e => e.league?.slug && e.league.slug !== homeSlug && e.league.slug !== "club.friendly")
     .flatMap(event => {
       const [game] = toGames([event]);
       if (!game) return [];
+      const ours = LEAGUES.find(l => l.path === `soccer/${event.league.slug}`);
+      const competition = ours?.name ?? (event.league.abbreviation ?? "").replace(/^English /, "");
       // the round ("Semifinals"); a season name ("2026-27 …") isn't one
       const round = (event.seasonType?.name ?? "").replace(/^\d{4}-\d{2}\s.*/, "");
       // game.note has ESPN's notes, e.g. "1st Leg"
-      const note = [event.league.abbreviation, round, game.note].filter(Boolean);
-      return [{ ...game, note: [...new Set(note)].join(" · ") }];
+      const note = [...new Set([round, game.note].filter(Boolean))].join(" · ");
+      return [{ ...game, note, competition, competitionLeague: ours?.id ?? null }];
     });
 }
 

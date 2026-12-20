@@ -82,31 +82,42 @@ function toolbar() {
 // Returns null if nothing could be downloaded at all.
 function dashboard(favorites, results) {
   const now = Date.now();
+  // A favorite counts in any league of its sport (Liverpool is the same
+  // team in the Premier League and the Champions League)
+  const sport = leagueId => getLeague(leagueId)?.path.split("/")[0];
   const isFav = (leagueId, team) =>
-    favorites.some(f => f.league === leagueId && f.id === team.id);
+    favorites.some(f => f.id === team.id && sport(f.league) === sport(leagueId));
 
   // Sort each team's games into the three sections. Games are stored by id,
-  // so when two of your teams play each other the game appears once.
+  // so a game appears once even when two of your teams play each other, or
+  // you follow the same team in two leagues.
   const live = new Map(), upcoming = new Map(), finished = new Map();
   const failed = [];
   results.forEach((result, i) => {
     const team = favorites[i];
     if (result.status === "rejected") { failed.push(team.name); return; }
-    const league = getLeague(team.league);
-    const key = game => `${team.league}-${game.id}`;
+    const teamLeague = getLeague(team.league);
+    const key = game => `${sport(team.league)}-${game.id}`;
+    // Each game is shown under the competition it's really in: a Champions
+    // League game says "Champions League" even if you follow the team in the
+    // Premier League; a cup game says its cup ("Carabao Cup")
+    const entry = game => {
+      const league = game.competitionLeague ? getLeague(game.competitionLeague) : teamLeague;
+      return { league: { ...league, name: game.competition ?? league.name }, game };
+    };
     const games = result.value.games;   // oldest first
 
     for (const game of games) {
-      if (game.state === "in") live.set(key(game), { league, game });
+      if (game.state === "in") live.set(key(game), entry(game));
       if (game.state === "post" && game.date.getTime() >= now - RESULT_DAYS * DAY_MS) {
-        finished.set(key(game), { league, game });
+        finished.set(key(game), entry(game));
       }
     }
 
     // Only this team's next game, and only if it's within 10 days
     const next = games.find(game => game.state === "pre");
     if (next && next.date.getTime() <= now + UPCOMING_DAYS * DAY_MS) {
-      upcoming.set(key(next), { league, game: next });
+      upcoming.set(key(next), entry(next));
     }
   });
   if (failed.length === favorites.length) return null;
