@@ -118,6 +118,25 @@ document.addEventListener("visibilitychange", () => {
 enablePullToRefresh(refresh);
 document.getElementById("updated").addEventListener("click", refresh);
 
+// ---------- Staying up to date ----------
+
+// sw.js makes every load use the newest published files
+navigator.serviceWorker?.register("sw.js").catch(() => {});
+
+// An iPhone often resumes the app instead of restarting it, so it could keep
+// running an old version. GitHub stamps every file with the time of the
+// latest update; when you come back to the app and the stamp has changed,
+// reload to get the new version.
+const publishedAt = () => fetch("index.html", { method: "HEAD", cache: "no-store" })
+  .then(r => r.headers.get("last-modified")).catch(() => null);
+let runningVersion = null;
+publishedAt().then(stamp => { runningVersion = stamp; });
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden || !runningVersion) return;
+  const stamp = await publishedAt();
+  if (stamp && stamp !== runningVersion) location.reload();
+});
+
 // ---------- Start ----------
 
 // Run once when the app opens, then again every time the address changes
