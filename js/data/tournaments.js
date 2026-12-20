@@ -704,6 +704,17 @@ async function ncaaTournament(league, def, year) {
     byId.set(g.id, matchup);
   }
 
+  // Byes (the College Football Playoff's top 4 seeds): the NCAA lists them as
+  // empty first-round games, while the team already waits in the next game
+  const firstRound = Math.min(...data.games.map(g => g.round));
+  for (const m of byId.values()) {
+    const waiting = byId.get(m.next)?.teams[m.nextSlot];
+    if (m.round === firstRound && !m.teams.some(Boolean) && waiting) {
+      Object.assign(m, { teams: [{ ...waiting, score: null }, null], winner: 0, bye: true,
+                         state: "post", summary: "", games: [] });
+    }
+  }
+
   // Put a part of the bracket in order by following it back from its last game
   const roundName = number => data.rounds.find(r => r.number === number)?.title ?? `Round ${number}`;
   const children = id => [...byId.values()].filter(m => m.next === id).sort((a, b) => a.nextSlot - b.nextSlot);

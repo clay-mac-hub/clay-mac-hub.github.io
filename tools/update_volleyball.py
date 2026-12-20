@@ -123,8 +123,10 @@ def lookup_key(name):
 
 
 class TeamMatcher:
-    def __init__(self):
-        data = get_json(f"{ESPN}/teams?limit=1000")
+    def __init__(self, espn=ESPN):
+        """espn: ESPN's address for the sport (volleyball unless given;
+        tools/update_brackets.py uses this for football and basketball too)"""
+        data = get_json(f"{espn}/teams?limit=1000")
         self.by_name = {}
         self.names = {}
         for entry in data["sports"][0]["leagues"][0]["teams"]:

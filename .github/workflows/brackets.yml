@@ -1,0 +1,71 @@
+# A GitHub job that copies the NCAA tournament brackets for the app: the
+# College Football Playoff, March Madness and the women's volleyball
+# tournament.
+#
+# Every 30 minutes in the months they're played (November–January,
+# March–April) it runs tools/update_brackets.py and saves the results in the
+# brackets/ folder of the "volleyball-data" branch, which the app reads.
+#
+# To build an older bracket by hand: on GitHub, open Actions → "NCAA
+# brackets" → "Run workflow", and enter e.g. mbb-2026.
+
+name: NCAA brackets
+
+on:
+  schedule:
+    - cron: "15,45 * * 1,3,4,11,12 *"   # every 30 minutes (15 past and 15 to), in tournament months
+  workflow_dispatch:                    # lets you start it by hand from GitHub
+    inputs:
+      also:
+        description: "Also build this bracket, e.g. mbb-2026 (optional)"
+        required: false
+
+permissions:
+  contents: write                       # needed to save the data branch
+
+concurrency:
+  group: ncaa-brackets                  # never run two at once
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Get the app's code (for the script)
+        uses: actions/checkout@v4
+
+      - name: Get the saved data
+        uses: actions/checkout@v4
+        with:
+          ref: volleyball-data
+          path: data
+
+      - name: Copy the brackets
+        env:
+          ALSO: ${{ github.event.inputs.also }}
+        run: |
+          if [ -n "$ALSO" ]; then
+            python3 tools/update_brackets.py data --also "$ALSO"
+          else
+            python3 tools/update_brackets.py data
+          fi
+
+      - name: Save the data (only if something changed)
+        working-directory: data
+        run: |
+          git config user.name "ncaa-brackets-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A brackets
+          if git diff --cached --quiet; then
+            echo "No changes."
+            exit 0
+          fi
+          git commit -q -m "Update NCAA brackets"
+          # The volleyball job saves to this branch too; if it just did, catch up and try again
+          for try in 1 2 3; do
+            git push -q && exit 0
+            sleep 10
+            git pull -q --rebase
+          done
+          exit 1
